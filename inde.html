@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Vice Drive 3D - Open World Car</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0b1120;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      touch-action: none;
+    }
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100dvh;
+      display: block;
+      z-index: 1;
+    }
+    /* Top HUD */
+    #hud-top {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+    .hud-group {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      pointer-events: auto;
+    }
+    .pill {
+      background: rgba(15, 23, 42, 0.82);
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      color: #f8fafc;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+    .speed-pill {
+      border-color: #ec4899;
+      color: #f9a8d4;
+      font-variant-numeric: tabular-nums;
+    }
+    .map-pill {
+      border-color: #38bdf8;
+      color: #7dd3fc;
+    }
+    /* GTA Vice City Style Touch Controls */
+    #controls-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding: 16px max(22px, env(safe-area-inset-left)) max(18px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-right));
+    }
+    .steer-pad {
+      display: flex;
+      gap: 14px;
+      pointer-events: auto;
+    }
+    .pedal-pad {
+      display: flex;
+      gap: 14px;
+      align-items: flex-end;
+      pointer-events: auto;
+    }
+    .gta-btn {
+      background: rgba(15, 23, 42, 0.72);
+      border: 2.5px solid rgba(255, 255, 255, 0.28);
+      color: #ffffff;
+      font-weight: 900;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      transition: transform 0.06s, background 0.06s, border-color 0.06s;
+    }
+    .gta-btn.active, .gta-btn:active {
+      transform: scale(0.93);
+      background: rgba(236, 72, 153, 0.78);
+      border-color: #f9a8d4;
+    }
+    /* Left Steering Buttons */
+    .btn-steer {
+      width: 74px;
+      height: 74px;
+      border-radius: 20px;
+      font-size: 26px;
+    }
+    .btn-steer span {
+      font-size: 10px;
+      letter-spacing: 0.8px;
+      margin-top: 2px;
+      opacity: 0.85;
+    }
+    /* Right Accelerator & Reverse Pedals */
+    .btn-reverse {
+      width: 68px;
+      height: 82px;
+      border-radius: 18px;
+      border-color: rgba(248, 113, 113, 0.55);
+      font-size: 18px;
+    }
+    .btn-reverse.active, .btn-reverse:active {
+      background: rgba(239, 68, 68, 0.85);
+      border-color: #fca5a5;
+    }
+    .btn-accel {
+      width: 78px;
+      height: 106px;
+      border-radius: 20px;
+      border-color: rgba(74, 222, 128, 0.6);
+      font-size: 20px;
+    }
+    .btn-accel.active, .btn-accel:active {
+      background: rgba(34, 197, 94, 0.85);
+      border-color: #86efac;
+    }
+    .pedal-label {
+      font-size: 10px;
+      letter-spacing: 0.8px;
+      margin-top: 4px;
+    }
+    /* Start Screen Overlay (One-time Fullscreen button lives ONLY here) */
+    #start-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.84) 0%, rgba(9, 13, 24, 0.94) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+    .hidden {
+      display: none !important;
+    }
+    .start-card {
+      background: linear-gradient(155deg, #1e293b 0%, #0f172a 100%);
+      border: 2px solid #ec4899;
+      border-radius: 24px;
+      padding: 20px 26px;
+      width: 100%;
+      max-width: 480px;
+      text-align: center;
+      color: #fff;
+      box-shadow: 0 20px 50px rgba(236, 72, 153, 0.25);
+    }
+    .vice-badge {
+      display: inline-block;
+      background: linear-gradient(90deg, #ec4899, #8b5cf6);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 900;
+      padding: 4px 12px;
+      border-radius: 999px;
+      letter-spacing: 1.1px;
+      margin-bottom: 8px;
+    }
+    h1 {
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: -0.4px;
+      margin-bottom: 6px;
+    }
+    .status-text {
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-bottom: 16px;
+      line-height: 1.4;
+    }
+    .start-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .action-btn {
+      flex: 1;
+      min-width: 165px;
+      border: none;
+      border-radius: 16px;
+      padding: 14px 16px;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      color: #fff;
+      cursor: pointer;
+    }
+    #fullscreen-btn {
+      background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.45);
+    }
+    #play-btn {
+      background: linear-gradient(135deg, #ec4899 0%, #db2777 100%);
+      box-shadow: 0 6px 20px rgba(236, 72, 153, 0.45);
+    }
+    .action-btn:active {
+      transform: scale(0.96);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Minimal Top HUD -->
+  <div id="hud-top">
+    <div class="hud-group">
+      <div class="pill map-pill" id="map-status">MAP: LOADING...</div>
+      <button id="reset-car-btn" class="pill" type="button" style="cursor:pointer;">RECENTER CAR</button>
+    </div>
+    <div class="hud-group">
+      <div class="pill speed-pill" id="speed-display">0 KM/H</div>
+      <div class="pill" id="fps-display">60 FPS</div>
+    </div>
+  </div>
+
+  <!-- GTA Vice City Controls: Left = Steer L/R, Right = Reverse & Accelerator -->
+  <div id="controls-layer">
+    <div class="steer-pad">
+      <button id="btn-left" class="gta-btn btn-steer" type="button">◀<span>LEFT</span></button>
+      <button id="btn-right" class="gta-btn btn-steer" type="button">▶<span>RIGHT</span></button>
+    </div>
+
+    <div class="pedal-pad">
+      <button id="btn-rev" class="gta-btn btn-reverse" type="button">▼<span class="pedal-label">REV</span></button>
+      <button id="btn-gas" class="gta-btn btn-accel" type="button">▲<span class="pedal-label">ACCEL</span></button>
+    </div>
+  </div>
+
+  <!-- Start Screen (Fullscreen button appears ONLY here before game starts) -->
+  <div id="start-screen">
+    <div class="start-card">
+      <div class="vice-badge">OPEN-WORLD FREE ROAM • LANDSCAPE</div>
+      <h1>VICE DRIVE 3D</h1>
+      <p class="status-text" id="loader-msg">
+        Attempting to load <b>source/model.dae</b>...
+      </p>
+      <div class="start-actions">
+        <button id="fullscreen-btn" class="action-btn" type="button">⛶ FULL SCREEN</button>
+        <button id="play-btn" class="action-btn" type="button">▶ START DRIVING</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Three.js + ColladaLoader -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/ColladaLoader.js"></script>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById("game-canvas");
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      renderer.setClearColor(0x0f172a, 1);
+
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.Fog(0x1e293b, 90, 320);
+
+      const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.3, 450);
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight, false);
+      });
+
+      // Lighting
+      scene.add(new THREE.HemisphereLight(0xfef3c7, 0x334155, 1.25));
+      const sun = new THREE.DirectionalLight(0xffffff, 1.15);
+      sun.position.set(60, 120, 45);
+      scene.add(sun);
+
+      // --- STABLE EMBEDDED PROCEDURAL GROUND (GUARANTEED TO RENDER) ---
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(600, 600),
+        new THREE.MeshLambertMaterial({ color: 0x1e293b })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      scene.add(ground);
+
+      const gridHelper = new THREE.GridHelper(600, 60, 0x334155, 0x334155);
+      gridHelper.position.y = 0.05;
+      scene.add(gridHelper);
+
+      // --- BUILD SPORTS CAR (VICE CITY STYLE) ---
+      const carGroup = new THREE.Group();
+      scene.add(carGroup);
+
+      const bodyMat = new THREE.MeshLambertMaterial({ color: 0xec4899 }); // Vice Neon Pink
+      const trimMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+      const glassMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      const tireMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+      const rimMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+
+      // Lower chassis
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.62, 4.5), bodyMat);
+      chassis.position.y = 0.56;
+      carGroup.add(chassis);
+
+      // Cabin
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.54, 2.2), bodyMat);
+      cabin.position.set(0, 1.1, 0.15);
+      carGroup.add(cabin);
+
+      // Windshield & Rear Window
+      const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.44, 2.26), glassMat);
+      windshield.position.set(0, 1.1, 0.15);
+      carGroup.add(windshield);
+
+      // Front Spoiler / Bumper & Headlights
+      const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.24, 0.3), trimMat);
+      bumper.position.set(0, 0.36, -2.25);
+      carGroup.add(bumper);
+
+      const hlMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      const hlL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 0.08), hlMat);
+      hlL.position.set(-0.68, 0.62, -2.26);
+      carGroup.add(hlL);
+
+      const hlR = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 0.08), hlMat);
+      hlR.position.set(0.68, 0.62, -2.26);
+      carGroup.add(hlR);
+
+      // Taillights
+      const tlMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+      const tlBar = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.18, 0.08), tlMat);
+      tlBar.position.set(0, 0.66, 2.26);
+      carGroup.add(tlBar);
+
+      // 4 Wheels
+      const wheels = [];
+      const wheelOffsets = [
+        [-1.06, 0.38, -1.42],
+        [1.06, 0.38, -1.42],
+        [-1.06, 0.38, 1.42],
+        [1.06, 0.38, 1.42]
+      ];
+      wheelOffsets.forEach(([wx, wy, wz]) => {
+        const wg = new THREE.Group();
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.28, 14), tireMat);
+        tire.rotation.z = Math.PI / 2;
+        wg.add(tire);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.3, 10), rimMat);
+        rim.rotation.z = Math.PI / 2;
+        wg.add(rim);
+        wg.position.set(wx, wy, wz);
+        carGroup.add(wg);
+        wheels.push(wg);
+      });
+
+      // --- LOAD USER'S EXTRACTED source/model.dae + textures/ ---
+      function loadUserColladaMap() {
+        if (typeof THREE.ColladaLoader === "undefined") {
+          document.getElementById("map-status").textContent = "MAP: PROCEDURAL GRID";
+          return;
+        }
+
+        const loader = new THREE.ColladaLoader();
+        loader.setResourcePath("textures/");
+
+        loader.load(
+          "source/model.dae",
+          (collada) => {
+            const daeRoot = collada.scene;
+            const box = new THREE.Box3().setFromObject(daeRoot);
+            const size = new THREE.Vector3();
+            const center = new THREE.Vector3();
+            box.getSize(size);
+            box.getCenter(center);
+
+            const maxSpan = Math.max(size.x, size.z) || 1;
+            const scaleFactor = 300 / maxSpan;
+            daeRoot.scale.setScalar(scaleFactor);
+
+            const scaledBox = new THREE.Box3().setFromObject(daeRoot);
+            const scaledCenter = new THREE.Vector3();
+            scaledBox.getCenter(scaledCenter);
+
+            daeRoot.position.set(-scaledCenter.x, -scaledBox.min.y, -scaledCenter.z);
+            scene.add(daeRoot);
+
+            document.getElementById("map-status").textContent = "MAP: SZEGED .DAE";
+            document.getElementById("loader-msg").innerHTML =
+              "<b>source/model.dae</b> loaded successfully!";
+          },
+          undefined,
+          (err) => {
+            // No hidden fallback—strictly report block state accurately without silent map switch
+            console.warn("Collada load blocked/failed:", err);
+            document.getElementById("map-status").textContent = "MAP: GRID (CORS BLOCKED)";
+            document.getElementById("loader-msg").innerHTML =
+              "<b>Notice:</b> Acode's internal preview blocks local path loading for .dae files. Free roam active on grid.";
+          }
+        );
+      }
+
+      loadUserColladaMap();
+
+      // --- ONE-TIME START SCREEN FULLSCREEN BUTTON ---
+      const startScreen = document.getElementById("start-screen");
+      const fullscreenBtn = document.getElementById("fullscreen-btn");
+      const playBtn = document.getElementById("play-btn");
+
+      function requestGameFullscreen() {
+        const el = document.documentElement;
+        const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+        if (req) {
+          req.call(el).catch(() => {});
+        }
+        if (screen.orientation && screen.orientation.lock) {
+          screen.orientation.lock("landscape").catch(() => {});
+        }
+        fullscreenBtn.textContent = "✓ FULLSCREEN ON";
+      }
+
+      fullscreenBtn.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        requestGameFullscreen();
+      });
+      fullscreenBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        requestGameFullscreen();
+      });
+
+      let gameStarted = false;
+      function beginDrive() {
+        if (gameStarted) return;
+        gameStarted = true;
+        startScreen.classList.add("hidden");
+      }
+
+      playBtn.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        beginDrive();
+      });
+      playBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        beginDrive();
+      });
+
+      // --- INPUT STATE (MULTI-TOUCH SUPPORT FOR STEER + PEDAL TOGETHER) ---
+      const input = { left: false, right: false, gas: false, rev: false };
+
+      function bindHoldButton(btnId, key) {
+        const el = document.getElementById(btnId);
+        const down = (e) => {
+          e.preventDefault();
+          input[key] = true;
+          el.classList.add("active");
+        };
+        const up = (e) => {
+          e.preventDefault();
+          input[key] = false;
+          el.classList.remove("active");
+        };
+        el.addEventListener("pointerdown", down);
+        el.addEventListener("pointerup", up);
+        el.addEventListener("pointerleave", up);
+        el.addEventListener("pointercancel", up);
+      }
+
+      bindHoldButton("btn-left", "left");
+      bindHoldButton("btn-right", "right");
+      bindHoldButton("btn-gas", "gas");
+      bindHoldButton("btn-rev", "rev");
+
+      // Keyboard support for laptop testing
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "ArrowLeft" || e.code === "KeyA") input.left = true;
+        if (e.code === "ArrowRight" || e.code === "KeyD") input.right = true;
+        if (e.code === "ArrowUp" || e.code === "KeyW") input.gas = true;
+        if (e.code === "ArrowDown" || e.code === "KeyS") input.rev = true;
+      });
+      window.addEventListener("keyup", (e) => {
+        if (e.code === "ArrowLeft" || e.code === "KeyA") input.left = false;
+        if (e.code === "ArrowRight" || e.code === "KeyD") input.right = false;
+        if (e.code === "ArrowUp" || e.code === "KeyW") input.gas = false;
+        if (e.code === "ArrowDown" || e.code === "KeyS") input.rev = false;
+      });
+
+      // --- CAR PHYSICS STATE ---
+      const car = {
+        x: 0,
+        z: 0,
+        heading: 0, // radians (0 = facing -Z)
+        speed: 0,
+        steerAngle: 0
+      };
+
+      document.getElementById("reset-car-btn").addEventListener("pointerdown", () => {
+        car.x = 0;
+        car.z = 0;
+        car.heading = 0;
+        car.speed = 0;
+      });
+
+      // --- MAIN GAME LOOP ---
+      const speedDisplay = document.getElementById("speed-display");
+      const fpsDisplay = document.getElementById("fps-display");
+      let lastTime = performance.now();
+      let fpsFrames = 0;
+      let fpsTimer = 0;
+
+      const camPos = new THREE.Vector3(0, 5.5, 11);
+      const camLook = new THREE.Vector3(0, 1.2, 0);
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        fpsFrames++;
+        fpsTimer += dt;
+        if (fpsTimer >= 0.5) {
+          fpsDisplay.textContent = Math.round(fpsFrames / fpsTimer) + " FPS";
+          fpsFrames = 0;
+          fpsTimer = 0;
+        }
+
+        const MAX_FWD = 38;
+        const MAX_REV = -16;
+        const ACCEL = 28;
+        const BRAKE = 40;
+        const FRICTION = 11;
+
+        if (gameStarted) {
+          if (input.gas) {
+            car.speed += (car.speed < 0 ? BRAKE : ACCEL) * dt;
+          } else if (input.rev) {
+            car.speed -= (car.speed > 0 ? BRAKE : ACCEL * 0.8) * dt;
+          } else {
+            // Natural rolling friction
+            if (Math.abs(car.speed) < FRICTION * dt) {
+              car.speed = 0;
+            } else {
+              car.speed -= Math.sign(car.speed) * FRICTION * dt;
+            }
+          }
+          car.speed = Math.max(MAX_REV, Math.min(MAX_FWD, car.speed));
+
+          // Steering (works only when car is moving, reverses naturally when backing up)
+          const targetSteer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+          car.steerAngle += (targetSteer - car.steerAngle) * Math.min(1, dt * 12);
+
+          if (Math.abs(car.speed) > 0.25) {
+            const turnFactor = Math.min(1, Math.abs(car.speed) / 8);
+            const dirSign = car.speed >= 0 ? 1 : -1;
+            car.heading += car.steerAngle * 2.35 * turnFactor * dirSign * dt;
+          }
+
+          const vx = -Math.sin(car.heading) * car.speed;
+          const vz = -Math.cos(car.heading) * car.speed;
+
+          car.x += vx * dt;
+          car.z += vz * dt;
+        }
+
+        // Update Car Transform & Wheels
+        carGroup.position.set(car.x, 0, car.z);
+        carGroup.rotation.y = car.heading;
+        carGroup.rotation.z = -car.steerAngle * (car.speed / MAX_FWD) * 0.08;
+
+        const wheelSpin = (car.speed * dt) / 0.38;
+        wheels.forEach((w, idx) => {
+          w.children[0].rotation.x -= wheelSpin;
+          if (idx < 2) w.rotation.y = car.steerAngle * 0.38;
+        });
+
+        // GTA-style Smooth Chase Camera
+        const behindDist = 9.2;
+        const desiredCamX = car.x + Math.sin(car.heading) * behindDist;
+        const desiredCamZ = car.z + Math.cos(car.heading) * behindDist;
+        const desiredCamY = 4.6;
+
+        camPos.x += (desiredCamX - camPos.x) * Math.min(1, dt * 7.5);
+        camPos.y += (desiredCamY - camPos.y) * Math.min(1, dt * 7.5);
+        camPos.z += (desiredCamZ - camPos.z) * Math.min(1, dt * 7.5);
+        camera.position.copy(camPos);
+
+        const lookAhead = 6.5;
+        camLook.set(
+          car.x - Math.sin(car.heading) * lookAhead,
+          1.35,
+          car.z - Math.cos(car.heading) * lookAhead
+        );
+        camera.lookAt(camLook);
+
+        speedDisplay.textContent = Math.round(Math.abs(car.speed) * 4.2) + " KM/H";
+
+        renderer.render(scene, camera);
+      }
+
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
